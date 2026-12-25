@@ -97,7 +97,7 @@ export function HotelScheduleCards({ hotelInfo, lang }: HotelScheduleCardsProps)
               />
             </div>
 
-            {breakfastStatus ? (
+            {breakfastStatus && breakfastStatus.phase !== 'ended' ? (
               <div className="space-y-1.5">
                 <p
                   className={`text-[11px] font-medium leading-snug inline-flex items-center gap-1.5 ${
@@ -117,13 +117,9 @@ export function HotelScheduleCards({ hotelInfo, lang }: HotelScheduleCardsProps)
                       ? lang === 'th'
                         ? `กำลังเปิดให้บริการ · เหลืออีก ${formatDuration(breakfastStatus.hours, breakfastStatus.minutes, lang)}`
                         : `Serving now · ${formatDuration(breakfastStatus.hours, breakfastStatus.minutes, lang)} left`
-                      : breakfastStatus.phase === 'upcoming'
-                        ? lang === 'th'
-                          ? `เปิดให้บริการในอีก ${formatDuration(breakfastStatus.hours, breakfastStatus.minutes, lang)}`
-                          : `Opens in ${formatDuration(breakfastStatus.hours, breakfastStatus.minutes, lang)}`
-                        : lang === 'th'
-                          ? 'สิ้นสุดรอบวันนี้แล้ว · พบกันพรุ่งนี้เช้า'
-                          : 'Ended for today · See you tomorrow'}
+                      : lang === 'th'
+                        ? `เปิดให้บริการในอีก ${formatDuration(breakfastStatus.hours, breakfastStatus.minutes, lang)}`
+                        : `Opens in ${formatDuration(breakfastStatus.hours, breakfastStatus.minutes, lang)}`}
                   </span>
                 </p>
 
@@ -153,7 +149,7 @@ export function HotelScheduleCards({ hotelInfo, lang }: HotelScheduleCardsProps)
       {hasCheckout ? (
         <div
           className={`schedule-card-interactive rounded-2xl border overflow-hidden ${
-            checkoutStatus?.phase === 'soon' || checkoutStatus?.phase === 'reached'
+            checkoutStatus?.phase === 'soon'
               ? 'border-[#B8924A]/45 bg-[#FBF8F1]'
               : 'border-slate-200/80 bg-[#FAFBFD]'
           }`}
@@ -168,8 +164,7 @@ export function HotelScheduleCards({ hotelInfo, lang }: HotelScheduleCardsProps)
               <div className="flex items-center gap-2.5 min-w-0">
                 <span
                   className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 group-hover:rotate-6 ${
-                    checkoutStatus?.phase === 'soon' ||
-                    checkoutStatus?.phase === 'reached'
+                    checkoutStatus?.phase === 'soon'
                       ? 'bg-[#B8924A] text-white'
                       : 'bg-[#F8F3E8] text-[#8A6828]'
                   }`}
@@ -192,12 +187,11 @@ export function HotelScheduleCards({ hotelInfo, lang }: HotelScheduleCardsProps)
               />
             </div>
 
-            {checkoutStatus ? (
+            {checkoutStatus && checkoutStatus.phase !== 'reached' ? (
               <div className="space-y-1.5">
                 <p
                   className={`text-[11px] font-medium leading-snug inline-flex items-center gap-1.5 ${
-                    checkoutStatus.phase === 'soon' ||
-                    checkoutStatus.phase === 'reached'
+                    checkoutStatus.phase === 'soon'
                       ? 'text-[#8A6828]'
                       : 'text-slate-600'
                   }`}
@@ -209,17 +203,13 @@ export function HotelScheduleCards({ hotelInfo, lang }: HotelScheduleCardsProps)
                     />
                   ) : null}
                   <span>
-                    {checkoutStatus.phase === 'reached'
+                    {checkoutStatus.phase === 'soon'
                       ? lang === 'th'
-                        ? 'ถึงเวลาเช็กเอาต์แล้ว'
-                        : 'Check-out time reached'
-                      : checkoutStatus.phase === 'soon'
-                        ? lang === 'th'
-                          ? `ใกล้เวลาเช็กเอาต์ · เหลือ ${formatDuration(checkoutStatus.hours, checkoutStatus.minutes, lang)}`
-                          : `Check-out in ${formatDuration(checkoutStatus.hours, checkoutStatus.minutes, lang)}`
-                        : lang === 'th'
-                          ? `เหลือเวลาอีก ${formatDuration(checkoutStatus.hours, checkoutStatus.minutes, lang)}`
-                          : `${formatDuration(checkoutStatus.hours, checkoutStatus.minutes, lang)} remaining`}
+                        ? `ใกล้เวลาเช็กเอาต์ · เหลือ ${formatDuration(checkoutStatus.hours, checkoutStatus.minutes, lang)}`
+                        : `Check-out in ${formatDuration(checkoutStatus.hours, checkoutStatus.minutes, lang)}`
+                      : lang === 'th'
+                        ? `เหลือเวลาอีก ${formatDuration(checkoutStatus.hours, checkoutStatus.minutes, lang)}`
+                        : `${formatDuration(checkoutStatus.hours, checkoutStatus.minutes, lang)} remaining`}
                   </span>
                 </p>
 

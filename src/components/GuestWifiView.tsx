@@ -65,6 +65,7 @@ const COPY_DECK = {
     copied: 'คัดลอกแล้ว',
     copiedUsernameToast: 'คัดลอกชื่อผู้ใช้แล้ว',
     copiedPasswordToast: 'คัดลอกรหัสผ่านแล้ว',
+    copyFallbackToast: 'แตะค้างที่ข้อความด้านบนเพื่อคัดลอก',
     accountLabel: (n: number) => `บัญชีที่ ${n}`,
     enterpriseHint:
       'เลือกใช้ 1 บัญชีด้านล่าง หากบัญชีใดคนใช้งานเต็มสามารถสลับใช้บัญชีอื่นได้ทันที',
@@ -106,6 +107,7 @@ const COPY_DECK = {
     copied: 'Copied',
     copiedUsernameToast: 'Username copied',
     copiedPasswordToast: 'Password copied',
+    copyFallbackToast: 'Long-press the text above to copy',
     accountLabel: (n: number) => `Account ${n}`,
     enterpriseHint:
       'Pick any 1 account below. If one is full, simply switch to another account.',
@@ -305,6 +307,11 @@ export function GuestWifiView({ onOpenAdmin }: GuestWifiViewProps) {
       setToastMessage({
         id: Date.now(),
         text: isUsername ? t.copiedUsernameToast : t.copiedPasswordToast,
+      });
+    } else {
+      setToastMessage({
+        id: Date.now(),
+        text: t.copyFallbackToast,
       });
     }
   };

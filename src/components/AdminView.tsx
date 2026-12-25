@@ -53,7 +53,9 @@ export function AdminView({ onBackToGuest }: AdminViewProps) {
   const [pinUnlocked, setPinUnlocked] = useState(false);
   const [pinValue, setPinValue] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
+  const [pinErrorCount, setPinErrorCount] = useState(0);
   const pinInputRef = useRef<HTMLInputElement | null>(null);
+  const pinTimerRef = useRef<number | null>(null);
 
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -65,27 +67,43 @@ export function AdminView({ onBackToGuest }: AdminViewProps) {
   const [tab, setTab] = useState<AdminTab>('wifi');
   const [networks, setNetworks] = useState<WifiNetwork[]>([]);
   const [loadingNetworks, setLoadingNetworks] = useState(false);
+  const [networksLoadError, setNetworksLoadError] = useState<string | null>(null);
 
-  const verifyPin = useCallback((candidate: string) => {
-    if (candidate === STAFF_PIN) {
-      setPinError(null);
-      setPinValue('');
-      setPinUnlocked(true);
-    } else {
-      setPinError('รหัสไม่ถูกต้อง กรุณาลองใหม่');
-      setPinValue('');
-      pinInputRef.current?.focus();
+  const clearPendingPinCheck = useCallback(() => {
+    if (pinTimerRef.current !== null) {
+      window.clearTimeout(pinTimerRef.current);
+      pinTimerRef.current = null;
     }
   }, []);
 
+  useEffect(() => clearPendingPinCheck, [clearPendingPinCheck]);
+
+  const verifyPin = useCallback(
+    (candidate: string) => {
+      clearPendingPinCheck();
+      if (candidate === STAFF_PIN) {
+        setPinError(null);
+        setPinValue('');
+        setPinUnlocked(true);
+      } else {
+        setPinError('รหัสไม่ถูกต้อง กรุณาลองใหม่');
+        setPinErrorCount((c) => c + 1);
+        setPinValue('');
+        pinInputRef.current?.focus();
+      }
+    },
+    [clearPendingPinCheck],
+  );
+
   const handlePinChange = (raw: string) => {
+    clearPendingPinCheck();
     const digits = raw.replace(/\D/g, '').slice(0, PIN_LENGTH);
     setPinValue(digits);
     if (pinError && digits.length > 0) {
       setPinError(null);
     }
     if (digits.length === PIN_LENGTH) {
-      window.setTimeout(() => verifyPin(digits), 120);
+      pinTimerRef.current = window.setTimeout(() => verifyPin(digits), 120);
     }
   };
 
@@ -95,6 +113,7 @@ export function AdminView({ onBackToGuest }: AdminViewProps) {
   };
 
   const handleKeypadBackspace = () => {
+    clearPendingPinCheck();
     setPinValue((prev) => prev.slice(0, -1));
   };
 
@@ -129,7 +148,7 @@ export function AdminView({ onBackToGuest }: AdminViewProps) {
         return;
       }
 
-      if (user.email === ADMIN_BOOTSTRAP_EMAIL) {
+      if (user.email?.toLowerCase() === ADMIN_BOOTSTRAP_EMAIL.toLowerCase()) {
         setIsAdminUser(true);
         setCheckingRole(false);
         return;
@@ -160,6 +179,7 @@ export function AdminView({ onBackToGuest }: AdminViewProps) {
 
   const fetchNetworks = useCallback(async () => {
     setLoadingNetworks(true);
+    setNetworksLoadError(null);
     const path = 'wifiNetworks';
     try {
       const q = query(
@@ -184,6 +204,7 @@ export function AdminView({ onBackToGuest }: AdminViewProps) {
       });
       setNetworks(items);
     } catch (error) {
+      setNetworksLoadError('ไม่สามารถโหลดรายการ Wi-Fi จากฐานข้อมูลได้ กรุณาลองใหม่อีกครั้ง');
       try {
         handleFirestoreError(error, OperationType.LIST, path);
       } catch {
@@ -210,7 +231,7 @@ export function AdminView({ onBackToGuest }: AdminViewProps) {
         typeof error === 'object' && error !== null && 'code' in error
           ? String((error as { code: unknown }).code)
           : '';
-      if (code !== 'auth/popup-closed-by-user') {
+      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
         setAuthError('เข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง');
       }
     } finally {
@@ -220,9 +241,14 @@ export function AdminView({ onBackToGuest }: AdminViewProps) {
 
   // Lock PIN screen and sign out so next entry always asks for PIN again
   const handleLogoutAndLock = async () => {
+    clearPendingPinCheck();
     setPinUnlocked(false);
     setPinValue('');
     setPinError(null);
+    setAuthError(null);
+    setIsAdminUser(false);
+    setCheckingRole(false);
+    setNetworksLoadError(null);
     setTab('wifi');
     setNetworks([]);
     try {
@@ -258,7 +284,7 @@ export function AdminView({ onBackToGuest }: AdminViewProps) {
             <form onSubmit={handlePinSubmit} className="mt-5">
               {/* Visual 4-digit PIN dots */}
               <div
-                key={pinError ? 'pin-error-shake' : 'pin-ok'}
+                key={pinError ? `pin-error-${pinErrorCount}` : 'pin-ok'}
                 className={`flex items-center justify-center gap-3 cursor-text ${
                   pinError ? 'heritage-shake' : ''
                 }`}
@@ -405,7 +431,7 @@ export function AdminView({ onBackToGuest }: AdminViewProps) {
               type="button"
               disabled={signingIn}
               onClick={() => void handleSignIn()}
-              className="mt-6 min-h-[48px] w-full inline-flex items-center justify-center gap-2.5 rounded-xl bg-[#0F2544] px-5 py-3 text-sm font-medium text-white hover:bg-[#1B365D] disabled:opacity-60 transition-colors cursor-pointer"
+              className="btn-tactile btn-shimmer btn-ripple mt-6 min-h-[48px] w-full inline-flex items-center justify-center gap-2.5 rounded-xl bg-[#0F2544] px-5 py-3 text-sm font-medium text-white hover:bg-[#1B365D] disabled:opacity-60 cursor-pointer"
             >
               <span>{signingIn ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบด้วย Google'}</span>
             </button>
@@ -560,6 +586,7 @@ export function AdminView({ onBackToGuest }: AdminViewProps) {
           <AdminWifiManager
             networks={networks}
             loading={loadingNetworks}
+            loadError={networksLoadError}
             onRefresh={fetchNetworks}
           />
         ) : tab === 'info' ? (

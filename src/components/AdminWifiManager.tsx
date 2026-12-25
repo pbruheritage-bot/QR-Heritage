@@ -20,6 +20,7 @@ import {
 interface AdminWifiManagerProps {
   networks: WifiNetwork[];
   loading: boolean;
+  loadError?: string | null;
   onRefresh: () => Promise<void>;
 }
 
@@ -36,14 +37,20 @@ interface FormState {
 export function AdminWifiManager({
   networks,
   loading,
+  loadError = null,
   onRefresh,
 }: AdminWifiManagerProps) {
+  const getNextSortOrder = () => {
+    const maxSort = networks.reduce((max, item) => Math.max(max, item.sortOrder), 0);
+    return String(Math.min(WIFI_CONSTRAINTS.sortOrder.max, maxSort + 1));
+  };
+
   const [form, setForm] = useState<FormState>({
     authMode: 'username-password',
     ssid: '',
     username: '',
     password: '',
-    sortOrder: String(networks.length + 1),
+    sortOrder: '1',
   });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -62,7 +69,7 @@ export function AdminWifiManager({
       ssid: '',
       username: '',
       password: '',
-      sortOrder: String(networks.length + 1),
+      sortOrder: getNextSortOrder(),
     });
     setFeedback(null);
     setFormOpen(true);
@@ -105,6 +112,11 @@ export function AdminWifiManager({
         type: 'error',
         text: 'กรุณากรอกชื่อผู้ใช้ หรือเปลี่ยนประเภทเป็น "ใช้เฉพาะรหัสผ่าน"',
       });
+      return;
+    }
+
+    if (form.sortOrder.trim() === '') {
+      setFeedback({ type: 'error', text: 'กรุณาระบุลำดับการแสดงผล' });
       return;
     }
 
@@ -168,6 +180,10 @@ export function AdminWifiManager({
     try {
       await deleteDoc(doc(db, 'wifiNetworks', id));
       setConfirmDeleteId(null);
+      if (editingId === id) {
+        setEditingId(null);
+        setFormOpen(false);
+      }
       setFeedback({ type: 'success', text: 'ลบรายการ Wi-Fi เรียบร้อยแล้ว' });
       await onRefresh();
     } catch (error) {
@@ -184,7 +200,10 @@ export function AdminWifiManager({
 
   const handleSeedDefaults = async () => {
     const uid = auth.currentUser?.uid;
-    if (!uid) return;
+    if (!uid) {
+      setFeedback({ type: 'error', text: 'กรุณาเข้าสู่ระบบเจ้าหน้าที่ใหม่อีกครั้ง' });
+      return;
+    }
     setSeeding(true);
     setFeedback(null);
     try {
@@ -223,7 +242,7 @@ export function AdminWifiManager({
         <div>
           <h2 className="text-lg font-semibold text-[#0F2544]">จัดการรายการ Wi-Fi</h2>
           <p className="text-sm text-slate-500">
-            รองรับทั้งแบบใช้เฉพาะรหัสผ่าน (พร้อม QR) และแบบใช้ชื่อผู้ใช้ + รหัสผ่าน
+            รองรับทั้งแบบใช้เฉพาะรหัสผ่าน และแบบใช้ชื่อผู้ใช้ + รหัสผ่าน
           </p>
         </div>
         <button
@@ -435,6 +454,17 @@ export function AdminWifiManager({
           {[1, 2].map((i) => (
             <div key={i} className="h-20 rounded-2xl bg-slate-200/70 animate-pulse" />
           ))}
+        </div>
+      ) : loadError ? (
+        <div className="rounded-2xl border border-red-200 bg-red-50/70 p-6 text-center space-y-3">
+          <p className="text-sm font-medium text-red-700">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => void onRefresh()}
+            className="min-h-[44px] inline-flex items-center justify-center rounded-xl bg-[#0F2544] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#1B365D] transition-colors cursor-pointer"
+          >
+            ลองโหลดใหม่
+          </button>
         </div>
       ) : networks.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">

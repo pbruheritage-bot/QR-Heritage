@@ -20,6 +20,7 @@ import {
 export function AdminHotelInfo() {
   const [form, setForm] = useState<HotelInfo>(EMPTY_HOTEL_INFO);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null,
@@ -30,34 +31,39 @@ export function AdminHotelInfo() {
     [form.lineContact],
   );
 
-  useEffect(() => {
-    let cancelled = false;
-    const loadInfo = async () => {
-      setLoading(true);
-      const path = 'settings/hotelInfo';
-      try {
-        const snap = await getDoc(doc(db, 'settings', 'hotelInfo'));
-        if (!cancelled && snap.exists()) {
-          const data = snap.data();
-          setForm({
-            breakfastHours: String(data.breakfastHours ?? ''),
-            checkoutTime: String(data.checkoutTime ?? ''),
-            lineContact: String(data.lineContact ?? ''),
-          });
-        }
-      } catch (error) {
-        try {
-          handleFirestoreError(error, OperationType.GET, path);
-        } catch {
-          // Logged with full context
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
+  const loadInfo = async (cancelledRef?: { current: boolean }) => {
+    setLoading(true);
+    setLoadError(null);
+    const path = 'settings/hotelInfo';
+    try {
+      const snap = await getDoc(doc(db, 'settings', 'hotelInfo'));
+      if (!cancelledRef?.current && snap.exists()) {
+        const data = snap.data();
+        setForm({
+          breakfastHours: String(data.breakfastHours ?? ''),
+          checkoutTime: String(data.checkoutTime ?? ''),
+          lineContact: String(data.lineContact ?? ''),
+        });
       }
-    };
-    void loadInfo();
+    } catch (error) {
+      if (!cancelledRef?.current) {
+        setLoadError('ไม่สามารถโหลดข้อมูลโรงแรมเดิมได้ กรุณาลองโหลดใหม่ก่อนบันทึก');
+      }
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch {
+        // Logged with full context
+      }
+    } finally {
+      if (!cancelledRef?.current) setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const cancelledRef = { current: false };
+    void loadInfo(cancelledRef);
     return () => {
-      cancelled = true;
+      cancelledRef.current = true;
     };
   }, []);
 
@@ -137,6 +143,17 @@ export function AdminHotelInfo() {
 
       {loading ? (
         <div className="h-56 rounded-2xl bg-slate-200/70 animate-pulse" aria-busy="true" />
+      ) : loadError ? (
+        <div className="rounded-2xl border border-red-200 bg-red-50/70 p-6 text-center space-y-3">
+          <p className="text-sm font-medium text-red-700">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => void loadInfo()}
+            className="min-h-[44px] inline-flex items-center justify-center rounded-xl bg-[#0F2544] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#1B365D] transition-colors cursor-pointer"
+          >
+            ลองโหลดใหม่
+          </button>
+        </div>
       ) : (
         <form
           onSubmit={(e) => void handleSubmit(e)}
