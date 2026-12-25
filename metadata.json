@@ -1,0 +1,6 @@
+{
+  "name": "THE PBRU HERITAGE Wi-Fi",
+  "description": "คู่มือและระบบช่วยเชื่อมต่อ Wi-Fi สำหรับแขกโรงแรม THE PBRU HERITAGE พร้อมหน้าจัดการและพิมพ์ป้าย QR Code สำหรับเจ้าหน้าที่",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

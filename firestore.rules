@@ -1,0 +1,190 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'pbruheritage@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprint: WifiNetwork (mirrored verbatim from firebase-blueprint.json)
+    function isValidWifiNetwork(data) {
+      return data.ssid is string && data.ssid.size() >= 1 && data.ssid.size() <= 64
+        && data.username is string && data.username.size() <= 128
+        && data.password is string && data.password.size() <= 128
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function hasExactWifiNetworkCreateKeys(data) {
+      return data.keys().hasAll([
+          'ssid',
+          'username',
+          'password',
+          'sortOrder',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'ssid',
+          'username',
+          'password',
+          'sortOrder',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ]);
+    }
+
+    // Validation Blueprint: HotelInfo (mirrored verbatim from firebase-blueprint.json)
+    function isValidHotelInfo(data) {
+      return data.breakfastHours is string && data.breakfastHours.size() <= 80
+        && data.checkoutTime is string && data.checkoutTime.size() <= 80
+        && data.lineContact is string && data.lineContact.size() <= 200
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function hasExactHotelInfoKeys(data) {
+      return data.keys().hasAll([
+          'breakfastHours',
+          'checkoutTime',
+          'lineContact',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'breakfastHours',
+          'checkoutTime',
+          'lineContact',
+          'updatedAt',
+          'updatedBy'
+        ]);
+    }
+
+    // Validation Blueprint: AdminUser (mirrored verbatim from firebase-blueprint.json)
+    function isValidAdminUser(data) {
+      return data.email is string && data.email.size() >= 3 && data.email.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function hasExactAdminCreateKeys(data) {
+      return data.keys().hasAll(['email', 'createdAt'])
+        && data.keys().hasOnly(['email', 'createdAt']);
+    }
+
+    // Hotel Wi-Fi networks: publicly readable by guests via QR code, writable only by verified admins
+    match /wifiNetworks/{networkId} {
+      allow get: if isValidId(networkId);
+      allow list: if resource.data.sortOrder >= 0;
+
+      allow create: if isEmailVerified()
+        && isValidId(networkId)
+        && hasExactWifiNetworkCreateKeys(incoming())
+        && isValidWifiNetwork(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isEmailVerified()
+        && isValidId(networkId)
+        && isValidWifiNetwork(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'ssid',
+          'username',
+          'password',
+          'sortOrder',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isAdmin();
+
+      allow delete: if isEmailVerified()
+        && isValidId(networkId)
+        && isAdmin();
+    }
+
+    // Public hotel information (breakfast hours, check-out time, LINE contact)
+    match /settings/{settingId} {
+      allow get: if settingId == 'hotelInfo';
+      allow list: if false;
+
+      allow create: if isEmailVerified()
+        && settingId == 'hotelInfo'
+        && hasExactHotelInfoKeys(incoming())
+        && isValidHotelInfo(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isEmailVerified()
+        && settingId == 'hotelInfo'
+        && hasExactHotelInfoKeys(incoming())
+        && isValidHotelInfo(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'breakfastHours',
+          'checkoutTime',
+          'lineContact',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // Staff admin registry: strictly isolated from public/non-admin reads & self-escalation
+    match /admins/{adminId} {
+      allow get: if isEmailVerified()
+        && isValidId(adminId)
+        && (request.auth.uid == adminId || isAdmin());
+
+      allow create: if isEmailVerified()
+        && isValidId(adminId)
+        && hasExactAdminCreateKeys(incoming())
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if false;
+      allow delete: if isEmailVerified()
+        && isValidId(adminId)
+        && adminId != request.auth.uid
+        && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "entities": {
+    "WifiNetwork": {
+      "title": "WifiNetwork",
+      "description": "A hotel Wi-Fi network entry displayed to guests and managed by hotel staff.",
+      "type": "object",
+      "properties": {
+        "ssid": {
+          "type": "string",
+          "description": "Network name (ชื่อ Wi-Fi) as shown on guest mobile devices.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "username": {
+          "type": "string",
+          "description": "Login username (ชื่อผู้ใช้) for the Wi-Fi portal.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "password": {
+          "type": "string",
+          "description": "Login password (รหัสผ่าน) for the Wi-Fi network or portal.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Display ordering index for the guest Wi-Fi selection list (0 to 10000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the network entry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the network entry was last updated."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the staff member who last modified this entry.",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "ssid",
+        "username",
+        "password",
+        "sortOrder",
+        "createdAt",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "HotelInfo": {
+      "title": "HotelInfo",
+      "description": "Optional public hotel information (breakfast hours, check-out time, LINE contact) displayed on the guest Wi-Fi page.",
+      "type": "object",
+      "properties": {
+        "breakfastHours": {
+          "type": "string",
+          "description": "Breakfast serving hours text shown to guests.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "checkoutTime": {
+          "type": "string",
+          "description": "Check-out time text shown to guests.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "lineContact": {
+          "type": "string",
+          "description": "Hotel LINE Official Account URL (https://...) or @ID.",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when hotel info was last updated."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the staff member who last modified hotel info.",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "breakfastHours",
+        "checkoutTime",
+        "lineContact",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Additional authorized hotel staff record granted admin management access.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address of the authorized hotel staff member.",
+          "minLength": 3,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/wifiNetworks/{networkId}": {
+      "schema": {
+        "$ref": "#/entities/WifiNetwork"
+      },
+      "description": "Publicly readable hotel Wi-Fi connection options; writable only by verified hotel administrators."
+    },
+    "/settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/HotelInfo"
+      },
+      "description": "Publicly readable hotel info document (hotelInfo); writable only by verified hotel administrators."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Authorized staff UIDs mapped to email addresses; restricted strictly to admins and self-lookup."
+    }
+  }
+}
